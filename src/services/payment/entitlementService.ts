@@ -164,20 +164,29 @@ export const entitlementService = {
     }
 
     // Fallback: Check if student has active free trial or campus-wide open access
-    const trialStatus = await systemSettingsService.evaluateStudentAccessStatus(userId);
-    if (trialStatus.hasTrialAccess) {
-      return {
-        hasAccess: true,
-        featureKey,
-        status: 'ACTIVE',
-        remainingDays: trialStatus.remainingDays,
-        expiryDate: trialStatus.endsAt ? new Date(trialStatus.endsAt) : null,
-        isTrial: true,
-        trialType: trialStatus.trialType,
-        trialEndsAt: trialStatus.endsAt,
-        trialDescription: trialStatus.description,
-        reason: 'ACTIVE_TRIAL_PERIOD',
-      };
+    // Trial access strictly covers core onboarding test features (enrollment & lecturer course access)
+    // It does not grant arbitrary custom features, special honors, or specific semester pass entitlements.
+    const TRIAL_ELIGIBLE_FEATURES = new Set([
+      'COURSE_ENROLLMENT',
+      'LECTURER_COURSES',
+    ]);
+
+    if (TRIAL_ELIGIBLE_FEATURES.has(featureKey)) {
+      const trialStatus = await systemSettingsService.evaluateStudentAccessStatus(userId);
+      if (trialStatus.hasTrialAccess) {
+        return {
+          hasAccess: true,
+          featureKey,
+          status: 'ACTIVE',
+          remainingDays: trialStatus.remainingDays,
+          expiryDate: trialStatus.endsAt ? new Date(trialStatus.endsAt) : null,
+          isTrial: true,
+          trialType: trialStatus.trialType,
+          trialEndsAt: trialStatus.endsAt,
+          trialDescription: trialStatus.description,
+          reason: 'ACTIVE_TRIAL_PERIOD',
+        };
+      }
     }
 
     return { hasAccess: false, featureKey, reason: 'FEATURE_NOT_INCLUDED_IN_ENTITLEMENTS' };

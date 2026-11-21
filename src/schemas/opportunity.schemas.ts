@@ -3,6 +3,7 @@ import {
   OPPORTUNITY_CATEGORIES,
   OPPORTUNITY_STATUS,
   OPPORTUNITY_VERIFICATION_STATUS,
+  OPPORTUNITY_PLACEMENT_TYPE,
 } from '../db/schema.js';
 
 // Enforce strict HTTPS URL validation to defend against phishing and javascript/data URI attacks
@@ -76,6 +77,16 @@ export const createOpportunitySchema = z.object({
         OPPORTUNITY_VERIFICATION_STATUS.UNVERIFIED,
       ])
       .default(OPPORTUNITY_VERIFICATION_STATUS.UNVERIFIED),
+    placementType: z
+      .enum([
+        OPPORTUNITY_PLACEMENT_TYPE.ORGANIC,
+        OPPORTUNITY_PLACEMENT_TYPE.SPONSORED,
+        OPPORTUNITY_PLACEMENT_TYPE.INSTITUTIONAL_PARTNER,
+      ])
+      .default(OPPORTUNITY_PLACEMENT_TYPE.ORGANIC),
+    isSponsored: z.boolean().default(false),
+    disclaimerLabel: z.string().trim().max(500).optional().nullable(),
+    moderationNotes: z.string().trim().optional().nullable(),
     isFeatured: z.boolean().default(false),
     targetAudience: targetAudienceSchema.default(() => ({ isAll: true, facultyIds: [], departmentIds: [], levels: [] })),
     notifySubscribers: z.boolean().default(false),
@@ -124,6 +135,16 @@ export const updateOpportunitySchema = z.object({
         OPPORTUNITY_VERIFICATION_STATUS.UNVERIFIED,
       ])
       .optional(),
+    placementType: z
+      .enum([
+        OPPORTUNITY_PLACEMENT_TYPE.ORGANIC,
+        OPPORTUNITY_PLACEMENT_TYPE.SPONSORED,
+        OPPORTUNITY_PLACEMENT_TYPE.INSTITUTIONAL_PARTNER,
+      ])
+      .optional(),
+    isSponsored: z.boolean().optional(),
+    disclaimerLabel: z.string().trim().max(500).optional().nullable(),
+    moderationNotes: z.string().trim().optional().nullable(),
     isFeatured: z.boolean().optional(),
     targetAudience: targetAudienceSchema.optional(),
   }),

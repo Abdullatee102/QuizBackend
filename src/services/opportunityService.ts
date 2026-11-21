@@ -450,6 +450,10 @@ export const opportunityService = {
         title: opportunitiesTable.title,
         organization: opportunitiesTable.organization,
         shortDescription: opportunitiesTable.shortDescription,
+        logoUrl: opportunitiesTable.logoUrl,
+        bannerUrl: opportunitiesTable.bannerUrl,
+        placementType: opportunitiesTable.placementType,
+        isSponsored: opportunitiesTable.isSponsored,
         status: opportunitiesTable.status,
         verificationStatus: opportunitiesTable.verificationStatus,
         isFeatured: opportunitiesTable.isFeatured,
@@ -529,6 +533,10 @@ export const opportunityService = {
         deadline: input.deadline ? new Date(input.deadline) : null,
         status: input.status || OPPORTUNITY_STATUS.DRAFT,
         verificationStatus: input.verificationStatus || OPPORTUNITY_VERIFICATION_STATUS.UNVERIFIED,
+        placementType: input.placementType || 'ORGANIC',
+        isSponsored: input.isSponsored ?? (input.placementType === 'SPONSORED'),
+        disclaimerLabel: input.disclaimerLabel || (input.placementType === 'SPONSORED' ? 'Sponsored Campus Partner — Brain Buzz does not directly endorse external paid tutorials' : null),
+        moderationNotes: input.moderationNotes || null,
         isFeatured: input.isFeatured || false,
         targetAudience: audience,
         createdBy: adminUserId as any,
@@ -597,6 +605,15 @@ export const opportunityService = {
     if (input.deadline !== undefined) updates.deadline = input.deadline ? new Date(input.deadline) : null;
     if (input.status !== undefined) updates.status = input.status;
     if (input.verificationStatus !== undefined) updates.verificationStatus = input.verificationStatus;
+    if (input.placementType !== undefined) {
+      updates.placementType = input.placementType;
+      if (input.isSponsored === undefined) {
+        updates.isSponsored = input.placementType === 'SPONSORED';
+      }
+    }
+    if (input.isSponsored !== undefined) updates.isSponsored = input.isSponsored;
+    if (input.disclaimerLabel !== undefined) updates.disclaimerLabel = input.disclaimerLabel || null;
+    if (input.moderationNotes !== undefined) updates.moderationNotes = input.moderationNotes || null;
     if (input.isFeatured !== undefined) updates.isFeatured = input.isFeatured;
     if (input.targetAudience !== undefined) {
       updates.targetAudience = await opportunityService.resolveAcademicAudience(input.targetAudience);

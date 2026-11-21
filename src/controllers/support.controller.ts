@@ -42,7 +42,7 @@ export const createSupportRequest = async (
     import('../services/ai/index.js').then(({ aiProvider }) => {
       if (aiProvider.isAvailable()) {
         aiProvider.generateSupportResponse({ userMessage: message }).then(async (aiReply) => {
-          const nextStatus = aiReply.needsHumanSupport ? 'WAITING_FOR_ADMIN' : 'WAITING_FOR_USER';
+          const nextStatus = aiReply.needsHumanSupport ? 'WAITING_FOR_ADMIN' : 'AI_HANDLING';
 
           await supportService.addSupportMessage({
             requestId: newRequest.id as string,
@@ -192,7 +192,7 @@ export const addSupportMessage = async (
     import('../services/ai/index.js').then(({ aiProvider }) => {
       if (aiProvider.isAvailable()) {
         aiProvider.generateSupportResponse({ userMessage: message }).then(async (aiReply) => {
-          const nextStatus = aiReply.needsHumanSupport ? 'WAITING_FOR_ADMIN' : 'WAITING_FOR_USER';
+          const nextStatus = aiReply.needsHumanSupport ? 'WAITING_FOR_ADMIN' : 'AI_HANDLING';
 
           await supportService.addSupportMessage({
             requestId: requestId as string,

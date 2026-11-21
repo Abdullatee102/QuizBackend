@@ -18,7 +18,7 @@ export const AI_CONFIG = {
 
   get timeoutMs(): number {
     const parsed = Number(process.env.GEMINI_TIMEOUT_MS);
-    return !isNaN(parsed) && parsed > 0 ? parsed : 15000;
+    return !isNaN(parsed) && parsed > 0 ? parsed : 5000;
   },
 
   get isConfigured(): boolean {

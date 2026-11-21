@@ -335,7 +335,12 @@ export const createOfferingEnrollmentsHandler = async (
     const isValidation =
       error.message?.includes('not a student account') ||
       error.message?.includes('suspended or disabled') ||
-      error.message?.includes('Cannot enrol');
+      error.message?.includes('not eligible') ||
+      error.message?.includes('does not match') ||
+      error.message?.includes('maximum capacity') ||
+      error.message?.includes('subscription is required') ||
+      error.message?.includes('Cannot enrol') ||
+      error.status === 400;
 
     res.status(isNotFound ? 404 : isConflict ? 409 : isValidation ? 400 : 500).json({
       status: 'error',

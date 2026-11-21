@@ -2531,6 +2531,15 @@ export const OPPORTUNITY_VERIFICATION_STATUS = {
 export type OpportunityVerificationStatus =
   (typeof OPPORTUNITY_VERIFICATION_STATUS)[keyof typeof OPPORTUNITY_VERIFICATION_STATUS];
 
+export const OPPORTUNITY_PLACEMENT_TYPE = {
+  ORGANIC: 'ORGANIC',
+  SPONSORED: 'SPONSORED',
+  INSTITUTIONAL_PARTNER: 'INSTITUTIONAL_PARTNER',
+} as const;
+
+export type OpportunityPlacementType =
+  (typeof OPPORTUNITY_PLACEMENT_TYPE)[keyof typeof OPPORTUNITY_PLACEMENT_TYPE];
+
 export const opportunitiesTable = pgTable(
   'opportunities',
   {
@@ -2580,6 +2589,18 @@ export const opportunitiesTable = pgTable(
     verificationStatus: text('verification_status')
       .default(OPPORTUNITY_VERIFICATION_STATUS.UNVERIFIED)
       .notNull(),
+
+    placementType: text('placement_type')
+      .default(OPPORTUNITY_PLACEMENT_TYPE.ORGANIC)
+      .notNull(),
+
+    isSponsored: boolean('is_sponsored')
+      .default(false)
+      .notNull(),
+
+    disclaimerLabel: text('disclaimer_label'),
+
+    moderationNotes: text('moderation_notes'),
 
     isFeatured: boolean('is_featured')
       .default(false)

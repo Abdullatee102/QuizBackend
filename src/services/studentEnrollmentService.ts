@@ -64,8 +64,8 @@ export const studentEnrollmentService = {
       throw new Error('Student account is suspended or disabled');
     }
 
-    // 3. For student self-enrollment, enforce active subscription and academic eligibility
-    if (source === 'STUDENT_SELF') {
+    // 3. For student self-enrollment (without administrative override), enforce active subscription and academic eligibility
+    if (source === 'STUDENT_SELF' && !auditContext?.adminId) {
       const entitlementCheck = await entitlementService.checkUserFeatureAccess(
         studentId,
         'COURSE_ENROLLMENT',

@@ -50,6 +50,8 @@ describe('BB-07G: Lecturer Attendance Management Suite', () => {
   let sessionId1: string;
   let sessionId2: string;
   let student1RecordId: string;
+  const futureSessionDate1 = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  const futureSessionDate2 = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
   before(async () => {
     const app = express();
@@ -276,7 +278,7 @@ describe('BB-07G: Lecturer Attendance Management Suite', () => {
         body: JSON.stringify({
           title: 'Week 1: Introduction to Indexing',
           sessionType: 'LECTURE',
-          sessionDate: '2026-03-10',
+          sessionDate: futureSessionDate1,
           startTime: '09:00',
           endTime: '11:00',
         }),
@@ -296,7 +298,7 @@ describe('BB-07G: Lecturer Attendance Management Suite', () => {
         body: JSON.stringify({
           title: 'Hi',
           sessionType: 'LECTURE',
-          sessionDate: '2026-03-10',
+          sessionDate: futureSessionDate1,
         }),
       });
       assert.strictEqual(res.status, 400);
@@ -314,7 +316,7 @@ describe('BB-07G: Lecturer Attendance Management Suite', () => {
         body: JSON.stringify({
           title: 'Week 1: Introduction to Indexing',
           sessionType: 'LECTURE',
-          sessionDate: '2026-03-10',
+          sessionDate: futureSessionDate1,
           startTime: '09:00',
           endTime: '11:00',
           notes: 'Lecture Hall 3',
@@ -342,7 +344,7 @@ describe('BB-07G: Lecturer Attendance Management Suite', () => {
         body: JSON.stringify({
           title: 'Week 2: Practical Query Tuning Lab',
           sessionType: 'LAB',
-          sessionDate: '2026-03-17',
+          sessionDate: futureSessionDate2,
           startTime: '14:00',
           endTime: '16:00',
         }),
