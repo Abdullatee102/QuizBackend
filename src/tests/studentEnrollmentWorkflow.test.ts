@@ -437,7 +437,7 @@ describe('BB-06 / BB-07: Student Self-Enrollment & Lecturer Integration E2E Work
   // =========================================================================
   // STEP 1 & 2: Student Fetches Available Offerings Filtered by Profile
   // =========================================================================
-  it('Step 1 & 2: Only offerings matching student department and level are displayed in available offerings', async () => {
+  it('Step 1 & 2: Displays all active offerings by default with isRecommended flag, and filters when scope=department', async () => {
     const res = await fetch(`${baseUrl}/api/auth/offerings/available`, {
       headers: { Authorization: `Bearer ${student1Token}` },
     });
@@ -450,22 +450,34 @@ describe('BB-06 / BB-07: Student Self-Enrollment & Lecturer Integration E2E Work
     const returnedOfferings = body.data.offerings;
     const offeringIds = returnedOfferings.map((o: any) => o.id);
 
-    // Offering A1 (Dept A, 400L, ACTIVE) MUST be displayed
+    // Offering A1 (Dept A, 400L, ACTIVE) MUST be displayed & recommended
     assert.ok(offeringIds.includes(offeringA1Id), 'Offering A1 (Dept A, 400L) should be displayed');
-
-    // Offering A2 (Dept A, 200L) MUST NOT be displayed (student is 400L)
-    assert.ok(!offeringIds.includes(offeringA2Id), 'Offering A2 (200L) must not be displayed for 400L student');
-
-    // Offering B1 (Dept B, 400L) MUST NOT be displayed (student is in Dept A)
-    assert.ok(!offeringIds.includes(offeringB1Id), 'Offering B1 (Dept B) must not be displayed for Dept A student');
-
+    // Cross-level & cross-department offerings are also available for electives/carry-overs
+    assert.ok(offeringIds.includes(offeringA2Id), 'Offering A2 (200L) should be displayed for carry-over enrollment');
+    assert.ok(offeringIds.includes(offeringB1Id), 'Offering B1 (Dept B) should be displayed for elective enrollment');
     // Offering Closed (CLOSED status) MUST NOT be displayed
     assert.ok(!offeringIds.includes(offeringClosedId), 'Closed offering must not be displayed');
 
-    // Initial enrollment status must be false
     const offA1 = returnedOfferings.find((o: any) => o.id === offeringA1Id);
+    const offA2 = returnedOfferings.find((o: any) => o.id === offeringA2Id);
+    const offB1 = returnedOfferings.find((o: any) => o.id === offeringB1Id);
+    assert.strictEqual(offA1.isRecommended, true);
+    assert.strictEqual(offA2.isRecommended, false);
+    assert.strictEqual(offB1.isRecommended, false);
     assert.strictEqual(offA1.isEnrolled, false);
     assert.strictEqual(offA1.enrollmentStatus, null);
+
+    // Verify scope=department strictly filters to student's department and level
+    const deptRes = await fetch(`${baseUrl}/api/auth/offerings/available?scope=department`, {
+      headers: { Authorization: `Bearer ${student1Token}` },
+    });
+    assert.strictEqual(deptRes.status, 200);
+    const deptBody = await deptRes.json() as any;
+    const deptIds = deptBody.data.offerings.map((o: any) => o.id);
+    assert.ok(deptIds.includes(offeringA1Id));
+    assert.ok(!deptIds.includes(offeringA2Id));
+    assert.ok(!deptIds.includes(offeringB1Id));
+    assert.ok(!deptIds.includes(offeringClosedId));
   });
 
   it('Step 2: Respects semester and session query filters for eligible student', async () => {
@@ -565,7 +577,7 @@ describe('BB-06 / BB-07: Student Self-Enrollment & Lecturer Integration E2E Work
     assert.ok(body.message.includes('closed'));
   });
 
-  it('Step 4c: Rejects self-enrollment into offering outside student department', async () => {
+  it('Step 4c: Allows cross-department self-enrollment (electives / GST) and can be dropped', async () => {
     const res = await fetch(`${baseUrl}/api/auth/offerings/${offeringB1Id}/enroll`, {
       method: 'POST',
       headers: {
@@ -574,13 +586,18 @@ describe('BB-06 / BB-07: Student Self-Enrollment & Lecturer Integration E2E Work
       },
     });
 
-    assert.strictEqual(res.status, 400);
+    assert.strictEqual(res.status, 201);
     const body = await res.json() as any;
-    assert.strictEqual(body.status, 'fail');
-    assert.ok(body.message.includes('outside their department'));
+    assert.strictEqual(body.status, 'success');
+
+    // Clean up by dropping the cross-department elective
+    await fetch(`${baseUrl}/api/auth/offerings/${offeringB1Id}/enroll`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${student1Token}` },
+    });
   });
 
-  it('Step 4d: Rejects self-enrollment into offering at mismatched academic level', async () => {
+  it('Step 4d: Allows cross-level self-enrollment (carry-over / advanced electives) and can be dropped', async () => {
     const res = await fetch(`${baseUrl}/api/auth/offerings/${offeringA2Id}/enroll`, {
       method: 'POST',
       headers: {
@@ -589,10 +606,15 @@ describe('BB-06 / BB-07: Student Self-Enrollment & Lecturer Integration E2E Work
       },
     });
 
-    assert.strictEqual(res.status, 400);
+    assert.strictEqual(res.status, 201);
     const body = await res.json() as any;
-    assert.strictEqual(body.status, 'fail');
-    assert.ok(body.message.includes('level'));
+    assert.strictEqual(body.status, 'success');
+
+    // Clean up by dropping the cross-level offering
+    await fetch(`${baseUrl}/api/auth/offerings/${offeringA2Id}/enroll`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${student1Token}` },
+    });
   });
 
   it('Step 4e: Rejects enrollment for inactive or suspended student', async () => {

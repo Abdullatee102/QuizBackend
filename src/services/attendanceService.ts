@@ -25,37 +25,62 @@ import type {
 import logger from '../config/logger.js';
 
 /**
+ * Helper to compute the exact expiration timestamp (ms) of an attendance session.
+ * Returns null if no expiration can be determined.
+ */
+export function getSessionDeadlineMs(
+  sessionDate: Date | string,
+  endTime?: string | null,
+  fallbackDate?: Date | string | null
+): number | null {
+  try {
+    const sDate = new Date(sessionDate);
+    if (!isNaN(sDate.getTime()) && endTime) {
+      // Check if endTime is full ISO format
+      if (endTime.includes('T') || (endTime.includes('-') && endTime.length > 8)) {
+        const parsed = new Date(endTime);
+        if (!isNaN(parsed.getTime())) {
+          return parsed.getTime();
+        }
+      }
+
+      // Parse HH:mm from endTime string
+      const parts = endTime.trim().split(':');
+      if (parts.length >= 2 && parts[0] !== undefined && parts[1] !== undefined) {
+        const hours = parseInt(parts[0], 10);
+        const minutes = parseInt(parts[1], 10);
+        if (!isNaN(hours) && !isNaN(minutes)) {
+          const deadline = new Date(sDate);
+          deadline.setHours(hours, minutes, 59, 999);
+          return deadline.getTime();
+        }
+      }
+    }
+
+    if (fallbackDate) {
+      const fb = new Date(fallbackDate);
+      if (!isNaN(fb.getTime())) return fb.getTime();
+    }
+
+    if (!isNaN(sDate.getTime())) {
+      const endOfDay = new Date(sDate);
+      endOfDay.setHours(23, 59, 59, 999);
+      return endOfDay.getTime();
+    }
+  } catch (err) {
+    logger.warn(`[ATTENDANCE] Error calculating session deadline: ${err}`);
+  }
+  return null;
+}
+
+/**
  * Helper to determine if an attendance session's stipulated time has expired.
  */
 export function isSessionTimeExpired(sessionDate: Date | string, endTime?: string | null): boolean {
   if (!endTime) return false;
-  try {
-    const sDate = new Date(sessionDate);
-    if (isNaN(sDate.getTime())) return false;
-
-    // Check if endTime is full ISO format
-    if (endTime.includes('T') || (endTime.includes('-') && endTime.length > 8)) {
-      const parsed = new Date(endTime);
-      if (!isNaN(parsed.getTime())) {
-        return Date.now() > parsed.getTime();
-      }
-    }
-
-    // Parse HH:mm from endTime string
-    const parts = endTime.trim().split(':');
-    if (parts.length >= 2 && parts[0] !== undefined && parts[1] !== undefined) {
-      const hours = parseInt(parts[0], 10);
-      const minutes = parseInt(parts[1], 10);
-      if (!isNaN(hours) && !isNaN(minutes)) {
-        const deadline = new Date(sDate);
-        deadline.setHours(hours, minutes, 59, 999);
-        return Date.now() > deadline.getTime();
-      }
-    }
-  } catch (err) {
-    logger.warn(`[ATTENDANCE] Error calculating session expiration: ${err}`);
-  }
-  return false;
+  const deadlineMs = getSessionDeadlineMs(sessionDate, endTime);
+  if (deadlineMs === null) return false;
+  return Date.now() > deadlineMs;
 }
 
 export const attendanceService = {
@@ -806,7 +831,10 @@ export const attendanceService = {
   ) => {
     // 1. Verify student is enrolled in this offering
     const [enrollment] = await db
-      .select({ id: studentEnrollmentsTable.id })
+      .select({
+        id: studentEnrollmentsTable.id,
+        enrolledAt: studentEnrollmentsTable.enrolledAt,
+      })
       .from(studentEnrollmentsTable)
       .where(
         and(
@@ -844,6 +872,8 @@ export const attendanceService = {
         startTime: attendanceSessionsTable.startTime,
         endTime: attendanceSessionsTable.endTime,
         status: attendanceSessionsTable.status,
+        createdAt: attendanceSessionsTable.createdAt,
+        updatedAt: attendanceSessionsTable.updatedAt,
       })
       .from(attendanceSessionsTable)
       .where(
@@ -875,7 +905,31 @@ export const attendanceService = {
       recordsMap.set(r.sessionId, r);
     }
 
-    const sessionHistory = sessions.map((s) => {
+    const enrolledAtMs = enrollment.enrolledAt ? new Date(enrollment.enrolledAt).getTime() : 0;
+
+    // Exclude sessions that already ended/closed BEFORE this student enrolled (unless they have an explicit record)
+    const applicableSessions = sessions.filter((s) => {
+      if (recordsMap.has(s.id)) return true;
+      const isExpired = isSessionTimeExpired(s.sessionDate, s.endTime);
+      const effectiveSessionStatus =
+        s.status === ATTENDANCE_SESSION_STATUSES.OPEN && isExpired
+          ? ATTENDANCE_SESSION_STATUSES.CLOSED
+          : s.status;
+
+      if (effectiveSessionStatus !== ATTENDANCE_SESSION_STATUSES.OPEN && enrolledAtMs > 0) {
+        const deadlineMs = getSessionDeadlineMs(
+          s.sessionDate,
+          s.endTime,
+          s.updatedAt || s.createdAt
+        );
+        if (deadlineMs !== null && enrolledAtMs > deadlineMs) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    const sessionHistory = applicableSessions.map((s) => {
       const record = recordsMap.get(s.id);
       const isExpired = isSessionTimeExpired(s.sessionDate, s.endTime);
       const effectiveSessionStatus =
@@ -915,7 +969,7 @@ export const attendanceService = {
       };
     });
 
-    const totalSessions = sessions.length;
+    const totalSessions = applicableSessions.length;
     const closedOrRecordedSessions = sessionHistory.filter((s) => s.status !== 'PENDING');
     const presentCount = sessionHistory.filter((s) => s.status === ATTENDANCE_RECORD_STATUSES.PRESENT).length;
     const lateCount = sessionHistory.filter((s) => s.status === ATTENDANCE_RECORD_STATUSES.LATE).length;

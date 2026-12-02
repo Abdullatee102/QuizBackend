@@ -64,7 +64,8 @@ export const studentEnrollmentService = {
       throw new Error('Student account is suspended or disabled');
     }
 
-    // 3. For student self-enrollment (without administrative override), enforce active subscription and academic eligibility
+    // 3. For student self-enrollment (without administrative override), enforce active subscription
+    // (Cross-department / cross-level offerings are allowed for electives, GST, and carry-over courses)
     if (source === 'STUDENT_SELF' && !auditContext?.adminId) {
       const entitlementCheck = await entitlementService.checkUserFeatureAccess(
         studentId,
@@ -79,16 +80,6 @@ export const studentEnrollmentService = {
         error.code = 'PREMIUM_ENTITLEMENT_REQUIRED';
         error.status = 403;
         throw error;
-      }
-
-      if (student.departmentId && offering.departmentId && student.departmentId !== offering.departmentId) {
-        throw new Error('Student is not eligible for course offerings outside their department');
-      }
-      if (student.facultyId && offering.facultyId && student.facultyId !== offering.facultyId) {
-        throw new Error('Student is not eligible for course offerings outside their faculty');
-      }
-      if (student.level && offering.level && student.level !== offering.level) {
-        throw new Error(`Student level (${student.level}) does not match course offering level (${offering.level})`);
       }
     }
 

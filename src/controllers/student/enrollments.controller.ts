@@ -220,17 +220,19 @@ export const getAvailableCourseOfferingsHandler = async (
       eq(coursesTable.isActive, true),
     ];
 
-    // Filter by student's academic department if configured on student profile
-    if (student.departmentId) {
-      conditions.push(eq(coursesTable.departmentId, student.departmentId as any));
-    } else if (student.facultyId) {
-      // If student only has facultyId configured, filter by departments within their faculty
-      conditions.push(eq(departmentsTable.facultyId, student.facultyId as any));
-    }
+    const scope = typeof req.query.scope === 'string' ? req.query.scope.trim().toLowerCase() : 'all';
 
-    // Filter by student's academic level if configured on student profile
-    if (student.level) {
-      conditions.push(eq(courseOfferingsTable.level, student.level));
+    // Only restrict by department/level when explicitly requested via ?scope=department
+    if (scope === 'department') {
+      if (student.departmentId) {
+        conditions.push(eq(coursesTable.departmentId, student.departmentId as any));
+      } else if (student.facultyId) {
+        conditions.push(eq(departmentsTable.facultyId, student.facultyId as any));
+      }
+
+      if (student.level) {
+        conditions.push(eq(courseOfferingsTable.level, student.level));
+      }
     }
 
     // Filter by semester if provided in query params
@@ -278,11 +280,25 @@ export const getAvailableCourseOfferingsHandler = async (
       enrollmentMap.set(String(e.offeringId), e.status);
     }
 
-    const result = offerings.map((off) => ({
-      ...off,
-      isEnrolled: enrollmentMap.get(String(off.id)) === 'ENROLLED',
-      enrollmentStatus: enrollmentMap.get(String(off.id)) || null,
-    }));
+    const result = offerings
+      .map((off) => {
+        const matchesDept = student.departmentId
+          ? String(off.departmentId) === String(student.departmentId)
+          : true;
+        const matchesLevel = student.level
+          ? Number(off.level) === Number(student.level)
+          : true;
+        return {
+          ...off,
+          isRecommended: matchesDept && matchesLevel,
+          isEnrolled: enrollmentMap.get(String(off.id)) === 'ENROLLED',
+          enrollmentStatus: enrollmentMap.get(String(off.id)) || null,
+        };
+      })
+      .sort((a, b) => {
+        if (a.isRecommended !== b.isRecommended) return a.isRecommended ? -1 : 1;
+        return String(a.courseCode || '').localeCompare(String(b.courseCode || ''));
+      });
 
     const accessCheck = await entitlementService.checkUserFeatureAccess(
       String(studentId),

@@ -262,6 +262,20 @@ describe('BB-07G: Lecturer Attendance Management Suite', () => {
     if (server) {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+    try {
+      if (testOfferingId) await db.delete(courseOfferingsTable).where(eq(courseOfferingsTable.id, testOfferingId));
+      if (unassignedOfferingId) await db.delete(courseOfferingsTable).where(eq(courseOfferingsTable.id, unassignedOfferingId));
+      if (testCourseId) await db.delete(coursesTable).where(eq(coursesTable.id, testCourseId));
+      if (testDepartmentId) await db.delete(departmentsTable).where(eq(departmentsTable.id, testDepartmentId));
+      if (testFacultyId) await db.delete(facultiesTable).where(eq(facultiesTable.id, testFacultyId));
+      if (assignedLecturerId) await db.delete(usersTable).where(eq(usersTable.id, assignedLecturerId));
+      if (unassignedLecturerId) await db.delete(usersTable).where(eq(usersTable.id, unassignedLecturerId));
+      if (enrolledStudent1Id) await db.delete(usersTable).where(eq(usersTable.id, enrolledStudent1Id));
+      if (enrolledStudent2Id) await db.delete(usersTable).where(eq(usersTable.id, enrolledStudent2Id));
+      if (unenrolledStudentId) await db.delete(usersTable).where(eq(usersTable.id, unenrolledStudentId));
+    } catch (cleanupErr) {
+      // Ignore teardown errors
+    }
   });
 
   // =========================================================================
